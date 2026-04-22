@@ -20,19 +20,21 @@ for (const line of lines) {
   if (m) env[m[1].trim()] = m[2].trim();
 }
 
-const orKey   = env['OPENROUTER_API_KEY'] || '';
-const groqKey = env['GROQ_API_KEY']       || '';
-const hfKey   = env['HF_TOKEN']           || '';
+const orKey     = env['OPENROUTER_API_KEY'] || '';
+const groqKey   = env['GROQ_API_KEY']       || '';
+const hfKey     = env['HF_TOKEN']           || '';
+const gladiaKey = env['GLADIA_API_KEY']     || '';
 
-if (!orKey && !groqKey && !hfKey) {
+if (!orKey && !groqKey && !hfKey && !gladiaKey) {
   console.error('.env 에서 API 키를 찾을 수 없습니다.');
   process.exit(1);
 }
 
 console.log('\n다음 코드를 브라우저 개발자 도구 콘솔(F12)에 붙여 넣으세요:\n');
 console.log('────────────────────────────────────────');
-if (orKey)   console.log(`localStorage.setItem('OR_KEY',   '${orKey}');`);
-if (groqKey) console.log(`localStorage.setItem('GROQ_KEY', '${groqKey}');`);
-if (hfKey)   console.log(`localStorage.setItem('HF_KEY',   '${hfKey}');`);
+if (orKey)     console.log(`localStorage.setItem('OR_KEY',     '${orKey}');`);
+if (groqKey)   console.log(`localStorage.setItem('GROQ_KEY',   '${groqKey}');`);
+if (gladiaKey) console.log(`localStorage.setItem('GLADIA_KEY', '${gladiaKey}');`);
+if (hfKey)     console.log(`localStorage.setItem('HF_KEY',     '${hfKey}');`);
 console.log('────────────────────────────────────────');
 console.log('\n완료 후 페이지를 새로고침(F5) 하세요.\n');

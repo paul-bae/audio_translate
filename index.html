@@ -276,9 +276,10 @@
     .rc-body::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
 
     .result-text {
-      font-size:13.5px; line-height:1.85; color:var(--text);
+      font-size:13.5px; line-height:2; color:var(--text);
       white-space:pre-wrap; word-break:break-word;
     }
+    .result-text br + br { display:block; content:''; margin-top:4px; }
     .result-placeholder {
       font-size:13px; color:var(--text-3); font-style:italic;
       text-align:center; padding:16px 0;
@@ -432,7 +433,10 @@
       margin-bottom:6px; display:flex; align-items:center; justify-content:space-between;
     }
     .ms-count { font-size:11px; color:var(--primary); font-weight:700; }
-    .ms-pills { display:flex; flex-wrap:wrap; gap:4px; max-height:56px; overflow:hidden; }
+    .ms-pills { display:flex; flex-wrap:wrap; gap:4px; max-height:120px; overflow-y:auto; padding-right:2px; }
+    .ms-pills::-webkit-scrollbar { width:4px; }
+    .ms-pills::-webkit-scrollbar-track { background:transparent; }
+    .ms-pills::-webkit-scrollbar-thumb { background:#c7d2fe; border-radius:4px; }
     .ms-pill {
       font-size:10px; padding:2px 7px;
       border-radius:var(--r-full);
@@ -691,7 +695,12 @@
       <div class="form-group">
         <label class="form-label">Groq API Key</label>
         <input class="form-input" id="sGroqKey" type="password" placeholder="gsk_…">
-        <div class="form-hint">③ Whisper · llama-3.3-70b (3순위 최종 폴백)</div>
+        <div class="form-hint">③ Whisper · llama-3.3-70b (3순위 폴백)</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gladia API Key</label>
+        <input class="form-input" id="sGladiaKey" type="password" placeholder="your-gladia-api-key">
+        <div class="form-hint">④ Whisper STT 10시간/월 무료 · 신용카드 불필요 — <a href="https://app.gladia.io/auth/signin" target="_blank" style="color:var(--primary)">발급받기</a></div>
       </div>
     </div>
     <div class="modal-footer">
@@ -710,12 +719,14 @@
 
 /* ─── CONFIG ─────────────────────────────────────────────── */
 const CFG = {
-  get orKey()   { return localStorage.getItem('OR_KEY')   || ''; },
-  get groqKey() { return localStorage.getItem('GROQ_KEY') || ''; },
-  get hfKey()   { return localStorage.getItem('HF_KEY')   || ''; },
-  OR:   'https://openrouter.ai/api/v1',
-  GROQ: 'https://api.groq.com/openai/v1',
-  HF:   'https://router.huggingface.co',
+  get orKey()     { return localStorage.getItem('OR_KEY')     || ''; },
+  get groqKey()   { return localStorage.getItem('GROQ_KEY')   || ''; },
+  get hfKey()     { return localStorage.getItem('HF_KEY')     || ''; },
+  get gladiaKey() { return localStorage.getItem('GLADIA_KEY') || ''; },
+  OR:     'https://openrouter.ai/api/v1',
+  GROQ:   'https://api.groq.com/openai/v1',
+  HF:     'https://router.huggingface.co',
+  GLADIA: 'https://api.gladia.io/v2',
 };
 
 /* HF 음성→텍스트 모델 (순서대로 시도) */
@@ -886,7 +897,8 @@ function renderSection(type, r) {
   const editBtn = document.getElementById(isContent ? 'btnEditContent' : 'btnEditSummary');
 
   if (text) {
-    textEl.innerHTML = `<div class="result-text">${esc(text).replace(/\n/g,'<br>')}</div>`;
+    const display = formatTranscription(text);
+    textEl.innerHTML = `<div class="result-text">${esc(display).replace(/\n/g,'<br>')}</div>`;
     charsEl.textContent = `${text.length.toLocaleString()} 자`;
     modelEl.textContent = model ? `모델: ${model.replace(':free','')}` : '';
     metaEl.style.display = 'flex';
@@ -1081,19 +1093,22 @@ async function doDelete() {
 
 /* ─── SETTINGS ───────────────────────────────────────────── */
 function openSettings() {
-  document.getElementById('sOrKey').value   = CFG.orKey;
-  document.getElementById('sHfKey').value   = CFG.hfKey;
-  document.getElementById('sGroqKey').value = CFG.groqKey;
+  document.getElementById('sOrKey').value     = CFG.orKey;
+  document.getElementById('sHfKey').value     = CFG.hfKey;
+  document.getElementById('sGroqKey').value   = CFG.groqKey;
+  document.getElementById('sGladiaKey').value = CFG.gladiaKey;
   document.getElementById('modalSettings').style.display = 'flex';
 }
 function closeSettings() { document.getElementById('modalSettings').style.display = 'none'; }
 function saveSettings() {
-  const or = document.getElementById('sOrKey').value.trim();
-  const hf = document.getElementById('sHfKey').value.trim();
-  const gr = document.getElementById('sGroqKey').value.trim();
-  or ? localStorage.setItem('OR_KEY',   or) : localStorage.removeItem('OR_KEY');
-  hf ? localStorage.setItem('HF_KEY',   hf) : localStorage.removeItem('HF_KEY');
-  gr ? localStorage.setItem('GROQ_KEY', gr) : localStorage.removeItem('GROQ_KEY');
+  const or     = document.getElementById('sOrKey').value.trim();
+  const hf     = document.getElementById('sHfKey').value.trim();
+  const gr     = document.getElementById('sGroqKey').value.trim();
+  const gladia = document.getElementById('sGladiaKey').value.trim();
+  or     ? localStorage.setItem('OR_KEY',     or)     : localStorage.removeItem('OR_KEY');
+  hf     ? localStorage.setItem('HF_KEY',     hf)     : localStorage.removeItem('HF_KEY');
+  gr     ? localStorage.setItem('GROQ_KEY',   gr)     : localStorage.removeItem('GROQ_KEY');
+  gladia ? localStorage.setItem('GLADIA_KEY', gladia) : localStorage.removeItem('GLADIA_KEY');
   closeSettings();
   toast('API 키가 저장되었습니다.', 'ok');
 }
@@ -1140,9 +1155,9 @@ function showModelsPanel(models) {
   const pills = document.getElementById('msPills');
   sec.style.display = 'block';
   cnt.textContent   = `${models.length}개`;
-  const show = models.slice(0, 12);
-  pills.innerHTML = show.map(m => `<span class="ms-pill">${esc(m.id.split('/').pop().replace(':free',''))}</span>`).join('')
-    + (models.length > 12 ? `<span class="ms-more">+${models.length - 12}개 더</span>` : '');
+  pills.innerHTML = models.map(m =>
+    `<span class="ms-pill" title="${esc(m.id)}">${esc(m.id.split('/').pop().replace(':free',''))}</span>`
+  ).join('');
 }
 
 /* ─── OPENROUTER — TRY BATCH FOR SUMMARIZATION ──────────── */
@@ -1320,25 +1335,95 @@ async function hfSummarize(text) {
 
 /* ─── GROQ — WHISPER TRANSCRIPTION ──────────────────────── */
 async function groqWhisper(buf, fileName, fileType) {
-  const blob = new Blob([buf], { type: fileType || 'audio/mpeg' });
-  const fd   = new FormData();
-  fd.append('file',   blob, fileName);
-  fd.append('model',  'whisper-large-v3');
-  fd.append('response_format', 'text');
-
-  const r = await fetch(`${CFG.GROQ}/audio/transcriptions`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${CFG.groqKey}` },
-    body: fd,
-    signal: AbortSignal.timeout(120000),
-  });
-  if (r.status === 401) {
-    toast('Groq API 키 인증 실패. ⚙️ 설정에서 키를 확인해 주세요.', 'err');
-    setTimeout(openSettings, 800);
+  const GROQ_LIMIT = 25 * 1024 * 1024; // 25MB
+  if (buf.byteLength > GROQ_LIMIT) {
+    const mb = (buf.byteLength / 1024 / 1024).toFixed(1);
+    toast(`파일 ${mb}MB — Groq 25MB 초과, Gladia로 전환합니다.`, 'info');
     return null;
   }
-  if (!r.ok) return null;
-  return (await r.text()).trim();
+  const MODELS = ['whisper-large-v3-turbo', 'whisper-large-v3'];
+  for (const model of MODELS) {
+    try {
+      const blob = new Blob([buf], { type: fileType || 'audio/mpeg' });
+      const fd   = new FormData();
+      fd.append('file',            blob, fileName);
+      fd.append('model',           model);
+      fd.append('response_format', 'text');
+      modelBar(`Groq ${model} 음성 인식 중…`);
+      const r = await fetch(`${CFG.GROQ}/audio/transcriptions`, {
+        method:  'POST',
+        headers: { Authorization: `Bearer ${CFG.groqKey}` },
+        body:    fd,
+        signal:  AbortSignal.timeout(300000),
+      });
+      if (r.status === 401) {
+        toast('Groq API 키 인증 실패. ⚙️ 설정에서 키를 확인해 주세요.', 'err');
+        setTimeout(openSettings, 800);
+        return null;
+      }
+      if (r.status === 413) { toast(`파일이 너무 큽니다 (Groq 25MB 제한). Gladia로 전환합니다.`, 'info'); return null; }
+      if (r.status === 429) { console.log(`Groq ${model}: rate limit`); continue; }
+      if (!r.ok) { console.log(`Groq ${model}: ${r.status}`); continue; }
+      const text = (await r.text()).trim();
+      if (text.length > 5) return text;
+    } catch (e) { console.log(`Groq ${model}:`, e.message); continue; }
+  }
+  return null;
+}
+
+/* ─── GLADIA — WHISPER STT (10h/월 무료) ────────────────── */
+async function gladiaWhisper(buf, fileName, fileType) {
+  if (!CFG.gladiaKey) return null;
+  try {
+    // Step 1: 파일 업로드
+    modelBar('Gladia STT 파일 업로드 중…');
+    const blob = new Blob([buf], { type: fileType || 'audio/mpeg' });
+    const fd   = new FormData();
+    fd.append('audio', blob, fileName);
+    const upRes = await fetch(`${CFG.GLADIA}/upload`, {
+      method:  'POST',
+      headers: { 'x-gladia-key': CFG.gladiaKey },
+      body:    fd,
+      signal:  AbortSignal.timeout(120000),
+    });
+    if (upRes.status === 401) {
+      toast('Gladia API 키 인증 실패. ⚙️ 설정에서 확인해 주세요.', 'err');
+      setTimeout(openSettings, 800);
+      return null;
+    }
+    if (!upRes.ok) { console.log('Gladia upload:', upRes.status); return null; }
+    const { audio_url } = await upRes.json();
+
+    // Step 2: 변환 작업 요청
+    modelBar('Gladia STT 변환 요청 중…');
+    const jobRes = await fetch(`${CFG.GLADIA}/pre-recorded`, {
+      method:  'POST',
+      headers: { 'x-gladia-key': CFG.gladiaKey, 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ audio_url, detect_language: true, language: 'ko' }),
+      signal:  AbortSignal.timeout(30000),
+    });
+    if (!jobRes.ok) { console.log('Gladia job:', jobRes.status); return null; }
+    const { id } = await jobRes.json();
+
+    // Step 3: 결과 폴링 (최대 10분)
+    for (let i = 0; i < 120; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      modelBar(`Gladia STT 처리 중… (${Math.round((i+1)*5/60)}분 경과)`);
+      const poll = await fetch(`${CFG.GLADIA}/pre-recorded/${id}`, {
+        headers: { 'x-gladia-key': CFG.gladiaKey },
+        signal:  AbortSignal.timeout(10000),
+      });
+      if (!poll.ok) continue;
+      const data = await poll.json();
+      if (data.status === 'done') {
+        const text = data.result?.transcription?.full_transcript?.trim() || '';
+        if (text.length > 5) return { text, model: 'gladia/whisper' };
+        return null;
+      }
+      if (data.status === 'error') { console.log('Gladia error:', data); return null; }
+    }
+    return null;
+  } catch (e) { console.log('Gladia:', e.message); return null; }
 }
 
 /* ─── GROQ — LLM SUMMARY FALLBACK ───────────────────────── */
@@ -1403,25 +1488,31 @@ async function _doConvert(id) {
     let txModel = '';
     let orAuthFailed = false;
 
-    // 2a) Hugging Face Whisper (OpenRouter는 오디오 변환 미지원 — Whisper 전용 서비스 사용)
+    // 2a) Groq Whisper (turbo → v3, 300s timeout)
+    if (!txText && CFG.groqKey) {
+      const groqTx = await groqWhisper(rec.fileData, rec.fileName, rec.fileType);
+      if (groqTx) { txText = groqTx; txModel = 'groq/whisper'; }
+    }
+
+    // 2b) Gladia STT (10시간/월 무료)
+    if (!txText && CFG.gladiaKey) {
+      const res = await gladiaWhisper(rec.fileData, rec.fileName, rec.fileType);
+      if (res) { txText = res.text; txModel = res.model; }
+    }
+
+    // 2c) Hugging Face Whisper (크레딧 있을 때)
     if (!txText && CFG.hfKey) {
       const res = await hfWhisper(rec.fileData, rec.fileName, rec.fileType);
       if (res) { txText = res.text; txModel = res.model; }
     }
 
-    // 2b) Final fallback: Groq Whisper
-    if (!txText && CFG.groqKey) {
-      modelBar('Groq Whisper로 음성 인식 중…');
-      const groqTx = await groqWhisper(rec.fileData, rec.fileName, rec.fileType);
-      if (groqTx) { txText = groqTx; txModel = 'groq/whisper-large-v3'; }
-    }
-
     if (!txText) {
       const missing = [];
-      if (!CFG.hfKey)   missing.push('HuggingFace');
-      if (!CFG.groqKey) missing.push('Groq');
+      if (!CFG.groqKey)   missing.push('Groq');
+      if (!CFG.gladiaKey) missing.push('Gladia');
+      if (!CFG.hfKey)     missing.push('HuggingFace');
       const hint = missing.length ? `(미설정: ${missing.join(', ')})` : '';
-      toast(`텍스트 변환 실패 ${hint}. ⚙️ 설정에서 HF/Groq 키를 확인해 주세요.`, 'err');
+      toast(`텍스트 변환 실패 ${hint}. ⚙️ 설정에서 API 키를 확인해 주세요.`, 'err');
       setTimeout(openSettings, 800);
       throw new Error('텍스트 변환에 실패했습니다.');
     }
@@ -1510,8 +1601,8 @@ function dlFile(type) {
   const r = S.records.find(x => x.id === S.selectedId);
   if (!r) { toast('파일을 먼저 선택해 주세요.', 'err'); return; }
   const name    = r.name || '변환결과';
-  const content = r.content || '';
-  const summary = r.summary || '';
+  const content = formatTranscription(r.content || '');
+  const summary = formatTranscription(r.summary || '');
   const now     = new Date().toLocaleString('ko-KR');
   const line    = '─'.repeat(50);
 
@@ -1579,6 +1670,19 @@ function esc(s) {
 }
 
 /* ─── 변환 텍스트 정제 (요약 입력 전처리) ────────────────── */
+/* 텍스트 변환 결과 표시용 줄바꿈 포맷 */
+function formatTranscription(text) {
+  if (!text) return text;
+  return text
+    // 문장 부호 뒤 공백 → 줄바꿈
+    .replace(/([.?!。？！])\s+/g, '$1\n')
+    // 쉼표 없는 긴 문장 사이 자연스러운 연결어 뒤 줄바꿈 (그래서, 그리고, 그런데 등)
+    .replace(/\s+(그래서|그리고|그런데|근데|그러면|그러니까|그래도|그래가지고|그러다가)\s+/g, '\n$1 ')
+    // 3줄 이상 연속 빈 줄 → 2줄로 정리
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function cleanForSummary(text) {
   return text
     .replace(/\[\d+\.?\d*:?\]/g, '')              // [0.0:] [4.8:] 타임스탬프 제거
